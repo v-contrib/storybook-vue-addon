@@ -1,10 +1,11 @@
 import type { Plugin } from 'vite'
 import type { ParsedResult } from './parse'
 import { existsSync, readFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
 import { basename, dirname, join, resolve } from 'node:path'
 import process from 'node:process'
 import { transformWithOxc } from 'vite'
-import { generateCSF } from './codegen'
+import { generateCSF, ROUTER_IMPORT } from './codegen'
 import { parseStoriesVue } from './parse'
 import { buildStoriesSfc, STORIES_SFC_SUFFIX } from './stories-sfc'
 import { STORY_FILE_PATTERN } from './story-file'
@@ -45,6 +46,17 @@ function isSfcPreprocessor(name: string): boolean {
 }
 
 type TransformHandler = Extract<NonNullable<Plugin['transform']>, (...args: any[]) => any>
+
+/** Whether the project has vue-router, an optional peer of the router helper */
+function hasVueRouter(root: string): boolean {
+  try {
+    createRequire(join(root, 'package.json')).resolve('vue-router/package.json')
+    return true
+  }
+  catch {
+    return false
+  }
+}
 
 function cleanPath(id: string): string {
   return id.split('?', 1)[0]
@@ -108,6 +120,19 @@ export function vueStoriesPlugin(options: VueStoriesPluginOptions = {}): Plugin 
 
     // Run before @vitejs/plugin-vue and the other .vue transforms
     enforce: 'pre',
+
+    // Vite's dependency scan reads story files as written, without the import
+    // that the `router` prop compiles to. Found late, it makes Vite reload,
+    // which fails a cold @storybook/addon-vitest run.
+    config({ root: configRoot }) {
+      if (hasVueRouter(resolve(configRoot ?? process.cwd()))) {
+        return {
+          optimizeDeps: {
+            include: [ROUTER_IMPORT],
+          },
+        }
+      }
+    },
 
     configResolved(config) {
       root = config.root

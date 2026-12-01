@@ -1,7 +1,9 @@
 import type { Plugin } from 'vite'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it, vi } from 'vitest'
+import { ROUTER_IMPORT } from '../codegen'
 import { STORIES_SFC_SUFFIX } from '../stories-sfc'
 import { STORY_FILE_PATTERN, vueStoriesPlugin } from '../vite-plugin'
 
@@ -231,6 +233,22 @@ describe('configResolved', () => {
     configResolved(vueStoriesPlugin(), [other])
 
     expect(other.transform).toBe(t)
+  })
+})
+
+describe('config', () => {
+  const config = (root: string) => (vueStoriesPlugin().config as any)({ root })
+
+  it('pre-bundles the router helper: the dependency scan cannot see the generated import', () => {
+    expect(config(fileURLToPath(new URL('.', import.meta.url)))).toEqual({
+      optimizeDeps: {
+        include: [ROUTER_IMPORT],
+      },
+    })
+  })
+
+  it('leaves the router helper alone in projects without vue-router', () => {
+    expect(config(tmpdir())).toBeUndefined()
   })
 })
 
