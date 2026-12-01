@@ -40,12 +40,16 @@
       "allowedVersions": "<5"
     },
     {
-      "description": "The beta example follows Storybook 11 prereleases",
-      "matchFileNames": ["examples/vue3-beta/package.json"],
+      "description": "The vue3-vite example keeps testing Storybook 10",
+      "matchFileNames": ["examples/vue3-vite/package.json"],
       "matchPackageNames": ["storybook", "@storybook/**"],
-      "ignoreUnstable": false,
-      "respectLatest": false,
-      "groupName": "Storybook 11 beta"
+      "allowedVersions": "<11",
+      "groupName": "Storybook 10"
+    },
+    {
+      "description": "Stay on TypeScript 6",
+      "matchPackageNames": ["typescript"],
+      "allowedVersions": "<7"
     }
   ]
 }
