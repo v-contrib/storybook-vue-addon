@@ -265,7 +265,7 @@ Runnable Storybook projects in this repository that use the addon from source:
 | Example                                    | Storybook | vue-router | Run                    | Build                        |
 | ------------------------------------------ | --------- | ---------- | ---------------------- | ---------------------------- |
 | [`examples/vue3-vite`](examples/vue3-vite) | 10        | 4          | `npm run example:vite` | `npm run example:vite:build` |
-| [`examples/vue3-beta`](examples/vue3-beta) | 11 beta   | 5          | `npm run example:beta` | `npm run example:beta:build` |
+| [`examples/vue3-beta`](examples/vue3-beta) | 11        | 5          | `npm run example:beta` | `npm run example:beta:build` |
 
 Run the scripts from the repository root after `npm install`; they build the addon first.
 
@@ -361,7 +361,7 @@ Args, Controls and snippets:
 
 Storybook 11 and server-side docgen:
 
-- Supported and tested against the 11 beta, and against Storybook 10.6 with `features.experimentalDocgenServer: true` in `.storybook/main.ts`.
+- Supported and tested against Storybook 11, and against Storybook 10.6 with `features.experimentalDocgenServer: true` in `.storybook/main.ts`.
 - Server-side component docs only read CSF story files, so for each `.stories.vue` file the addon writes a small CSF file with the imports and `component` to `node_modules/.cache/storybook-vue-addon/docgen/`.
 
 Router helper:
