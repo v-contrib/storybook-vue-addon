@@ -1,6 +1,6 @@
-# Example: Storybook 11 beta + Vite
+# Example: Storybook 11 + Vite
 
-The same stories as [`examples/vue3-vite`](../vue3-vite), on the Storybook 11 beta (`storybook@next`), to try the addon against the upcoming major version:
+The same stories as [`examples/vue3-vite`](../vue3-vite), on Storybook 11 and vue-router 5:
 
 - `src/ButtonVue.stories.vue`: static stories (attributes become args) and an args story
 - `src/Button.stories.ts`: the same Button as a regular CSF story
