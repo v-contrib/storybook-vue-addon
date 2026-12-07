@@ -29,6 +29,11 @@ function storyLocal(exportName: string): string {
   return `__vueCsfStory_${exportName}`
 }
 
+/** Local name of a story's router decorator */
+function routerLocal(exportName: string): string {
+  return `__vueCsfRouter_${exportName}`
+}
+
 /**
  * Splits args into props and slots, like Storybook's own Vue render: args whose
  * argType is in the "slots" category (from docgen) fill the component's slots.
@@ -216,8 +221,12 @@ export function generateCSF(parsed: ParsedResult, options: GenerateCSFOptions = 
     story,
   ]))
   for (const story of parsed.stories) {
-    const decorators = decoratorsOf(story, byName, !!parsed.meta.routerRef)
-    lines.push(generateStory(story, parsed.meta.componentRef, decorators))
+    const { decorators, router } = decoratorsOf(story, byName, !!parsed.meta.routerRef)
+    // Its loader navigates before Storybook renders the story
+    if (router)
+      lines.push(`const ${routerLocal(toValidIdentifier(story.name))} = ${router}`)
+    const loaders = router && `[${routerLocal(toValidIdentifier(story.name))}.loader]`
+    lines.push(generateStory(story, parsed.meta.componentRef, decorators, loaders))
     lines.push('')
   }
   if (parsed.stories.length > 0) {
@@ -252,14 +261,14 @@ function inherited(story: ParsedStoryResult, byName: Map<string, ParsedStoryResu
 }
 
 /**
- * The `decorators` value of a story, or undefined when it has none of its
- * own (an extends story then keeps its base story's). The router decorator
- * (meta, base and story `router` merged) comes last, so it wraps the
- * story's own decorators.
+ * The `decorators` value of a story, undefined when it has none of its own
+ * (an extends story then keeps its base story's decorators and loaders), and
+ * the `withRouter` call of its router. The router decorator (meta, base and
+ * story `router` merged) comes last, so it wraps the story's own decorators.
  */
-function decoratorsOf(story: ParsedStoryResult, byName: Map<string, ParsedStoryResult>, metaRouter: boolean): string | undefined {
+function decoratorsOf(story: ParsedStoryResult, byName: Map<string, ParsedStoryResult>, metaRouter: boolean): { decorators?: string, router?: string } {
   if (story.extendsStory && !story.decoratorsRef && !story.routerRef)
-    return undefined
+    return {}
   const { decoratorsRef, routerRefs } = inherited(story, byName)
   const router = metaRouter || routerRefs.length > 0
     ? `${WITH_ROUTER}(${[
@@ -269,12 +278,18 @@ function decoratorsOf(story: ParsedStoryResult, byName: Map<string, ParsedStoryR
       ...routerRefs,
     ].join(', ')})`
     : undefined
-  if (decoratorsRef && router)
-    return `[...${decoratorsRef}, ${router}]`
-  return decoratorsRef ?? (router && `[${router}]`)
+  if (!router)
+    return { decorators: decoratorsRef }
+  const local = routerLocal(toValidIdentifier(story.name))
+  return {
+    decorators: decoratorsRef
+      ? `[...${decoratorsRef}, ${local}]`
+      : `[${local}]`,
+    router,
+  }
 }
 
-function generateStory(story: ParsedStoryResult, componentRef: string | undefined, decorators: string | undefined): string {
+function generateStory(story: ParsedStoryResult, componentRef: string | undefined, decorators: string | undefined, loaders: string | undefined): string {
   const storyName = toValidIdentifier(story.name)
   const lines: string[] = []
 
@@ -298,6 +313,9 @@ function generateStory(story: ParsedStoryResult, componentRef: string | undefine
 
     if (decorators) {
       lines.push(`  decorators: ${decorators},`)
+    }
+    if (loaders) {
+      lines.push(`  loaders: ${loaders},`)
     }
     if (story.parametersRef) {
       lines.push(`  parameters: ${story.parametersRef},`)
@@ -358,6 +376,9 @@ function generateStory(story: ParsedStoryResult, componentRef: string | undefine
 
   if (decorators) {
     lines.push(`  decorators: ${decorators},`)
+  }
+  if (loaders) {
+    lines.push(`  loaders: ${loaders},`)
   }
   if (story.playRef) {
     lines.push(`  play: ${story.playRef},`)

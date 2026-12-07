@@ -432,11 +432,19 @@ ${stories}
     const exports = evaluateCSF(code.replace(/^import .*$/gm, ''), {
       Card: Button,
       __VueCsfStories: {},
-      __vueCsfWithRouter: (...options: unknown[]) => ({ withRouter: options }),
+      // The loader is not enumerable, so toEqual compares the options only
+      __vueCsfWithRouter: (...options: unknown[]) => Object.defineProperty({ withRouter: options }, 'loader', { value: `loader of ${JSON.stringify(options)}` }),
     })
     return Object.fromEntries(Object.entries(exports)
       .filter(([name]) => name !== 'default')
-      .map(([name, story]) => [name, story.decorators]))
+      .map(([name, story]) => {
+        // A story with a router decorator also gets that decorator's loader
+        const router = story.decorators?.at(-1)
+        expect(story.loaders).toEqual(router?.withRouter
+          ? [router.loader]
+          : undefined)
+        return [name, story.decorators]
+      }))
   }
 
   it('merges the meta router into every story, story options last', () => {

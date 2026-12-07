@@ -85,19 +85,20 @@ const routes: RouteRecordRaw[] = [
 ]
 
 /** What the story under test sees of the router */
-interface Seen { router?: Router, path?: string, optionsPath?: string }
+interface Seen { router?: Router, path?: string, firstPath?: string, optionsPath?: string }
 
 /**
  * Mounts a story the way Storybook's Vue renderer applies a decorator: the
  * decorator's component gets the inner story registered as `story`.
  */
-function mountStory(decorator: ReturnType<typeof withRouter>, context: { args?: Record<string, any> } = {}, setupApp?: (app: any) => void) {
+function mountStory(decorator: ReturnType<typeof withRouter>, context: { args?: Record<string, any>, loaded?: Record<string, unknown> } = {}, setupApp?: (app: any) => void) {
   const seen: Seen = {}
   const Story = defineComponent({
     setup() {
       seen.router = useRouter()
       const route = useRoute()
       return () => {
+        seen.firstPath ??= route.fullPath
         seen.path = route.fullPath
         return h('main', [
           h(RouterView),
@@ -135,6 +136,57 @@ describe('withRouter', () => {
     expect(seen.path).toBe('/about')
     expect(seen.optionsPath).toBeDefined()
     expect(seen.router!.currentRoute.value.fullPath).toBe('/about')
+  })
+
+  it('renders the story once the initial navigation has finished', async () => {
+    const { root, seen } = mountStory(withRouter({ routes, initialRoute: '/about' }))
+    expect(text(root)).toBe('')
+    await flush()
+
+    // Like an app that mounts after router.isReady(): the first render sees the resolved route
+    expect(seen.firstPath).toBe('/about')
+    expect(text(root)).toBe('About page')
+  })
+
+  it('with its loader, renders the story at once: the navigation finished before the render', async () => {
+    const decorator = withRouter({
+      routes: [
+        ...routes,
+        {
+          path: '/lazy',
+          component: async () => About,
+        },
+      ],
+      initialRoute: '/lazy',
+    })
+    const loaded = await decorator.loader({})
+    const { root, seen } = mountStory(decorator, { loaded })
+
+    // No flush: what a play function sees right after Storybook's render
+    expect(seen.firstPath).toBe('/lazy')
+    expect(text(root)).toBe('About page')
+  })
+
+  it('gives every loader run its own router', async () => {
+    const decorator = withRouter({ routes })
+    const a = mountStory(decorator, { loaded: await decorator.loader({}) })
+    const b = mountStory(decorator, { loaded: await decorator.loader({}) })
+
+    expect(a.seen.router).not.toBe(b.seen.router)
+  })
+
+  it('starts the loader at the route of the story args', async () => {
+    const decorator = withRouter({
+      routes,
+      initialRoute: a => `/docs/${a.page}`,
+    })
+    const args = reactive({ page: 'api' })
+    const { seen } = mountStory(decorator, { args, loaded: await decorator.loader({ args }) })
+
+    expect(seen.path).toBe('/docs/api')
+    args.page = 'intro'
+    await flush()
+    expect(seen.path).toBe('/docs/intro')
   })
 
   it('works without routes: any path matches a route that renders nothing', async () => {

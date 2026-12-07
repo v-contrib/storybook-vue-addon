@@ -226,7 +226,7 @@ import { routes } from './routes'
 </template>
 ```
 
-Every story starts at its initial route with a fresh router and memory history, so routes, guards and history don't carry over between stories (also not between the stories on a Docs page), and the preview URL doesn't change. Navigations show up in the Actions panel as `router:navigate`. `router` without a value (`<Story name="X" router>`) uses the defaults: a catch-all route, so any link works. See [Router options](#router-options) for `beforeEach`, extra router options and turning logging off.
+Every story starts at its initial route with a fresh router and memory history, so routes, guards and history don't carry over between stories (also not between the stories on a Docs page), and the preview URL doesn't change. The story renders once that initial navigation has finished, like an app that mounts after `router.isReady()`: components see the resolved route (`route.meta`, params) on their first render, and play functions find the story on the canvas. Navigations show up in the Actions panel as `router:navigate`. `router` without a value (`<Story name="X" router>`) uses the defaults: a catch-all route, so any link works. See [Router options](#router-options) for `beforeEach`, extra router options and turning logging off.
 
 The router wraps the story's own decorators, so those can use it, but `<Meta>` decorators wrap the router. When a layout decorator on `<Meta>` needs the router, add the router yourself as the last `<Meta>` decorator instead of using the `router` prop; Storybook applies decorators in order, so the last one wraps the others:
 
@@ -243,16 +243,19 @@ import { routes } from './routes'
 </template>
 ```
 
-All stories in that file then share these router options; don't also use the `router` prop there, or the stories get a second router inside the layout. `withRouter` is also how CSF stories (`*.stories.ts`) get a router:
+All stories in that file then share these router options; don't also use the `router` prop there, or the stories get a second router inside the layout. A decorator on its own starts the initial navigation when the story mounts, so the story appears a moment after Storybook's render: in a play function, wait for it with `await canvas.findBy…()`.
+
+`withRouter` is also how CSF stories (`*.stories.ts`) get a router. Add its `loader` to the loaders too, as the `router` prop does: the navigation then finishes before Storybook renders the story:
 
 ```ts
 import { withRouter } from '@v-contrib/storybook-vue-addon/router'
 
+const router = withRouter({ routes, initialRoute: '/about' })
+
 export default {
   component: AppNav,
-  decorators: [
-    withRouter({ routes, initialRoute: '/about' }),
-  ],
+  decorators: [router],
+  loaders: [router.loader],
 }
 ```
 
@@ -304,7 +307,7 @@ The story content is either the template itself, where the attributes of the `<M
 
 ### Router options
 
-`withRouter(...options)` from `@v-contrib/storybook-vue-addon/router` returns a decorator; several option objects are merged left to right. The `router` prop takes the same options.
+`withRouter(...options)` from `@v-contrib/storybook-vue-addon/router` returns a decorator, with a `loader` that runs the initial navigation before the story renders; several option objects are merged left to right. The `router` prop takes the same options.
 
 | Option          | Default                                  | Description                                                                                                           |
 | --------------- | ---------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
@@ -405,7 +408,7 @@ vueStoriesPlugin({
    The story file itself is JavaScript by then, so the addon keeps `@vitejs/plugin-vue`, Storybook's Vue docgen plugins and [Vue Macros](https://vue-macros.dev) away from it; they still process the stories component. Plugins that transform JavaScript, such as `unplugin-auto-import` and `unplugin-vue-components`, keep working on both: a story file can use auto-imported APIs and components.
 4. The addon's indexer registers the stories in the sidebar.
 5. On Storybook 11 (and 10.6+ with `features.experimentalDocgenServer`), component docs come from server-side docgen, which only reads CSF story files. The addon writes a small CSF file per stories file to `node_modules/.cache/storybook-vue-addon/docgen/` and points Storybook's Vue docgen at it.
-6. A `router` prop becomes a `withRouter(...)` decorator on each story.
+6. A `router` prop becomes a `withRouter(...)` decorator on each story, and its loader.
 
 Input:
 
