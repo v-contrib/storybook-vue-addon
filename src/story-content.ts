@@ -176,7 +176,12 @@ export function analyzeStoryContent(
       sourceEdits.push({ ...edit })
     }
     const afterTag = root!.loc.start.offset + 1 + root!.tag.length
-    templateEdits.push({ start: afterTag, end: afterTag, text: ' v-bind="args"' })
+    // An element takes one object v-bind: merge args into one already there, args last so Controls win
+    const bindAll = root!.props.find((p): p is DirectiveNode => p.type === PROP_DIRECTIVE && p.name === 'bind' && !p.arg)
+    if (!bindAll)
+      templateEdits.push({ start: afterTag, end: afterTag, text: ' v-bind="args"' })
+    else if (!isBindAllArgs(bindAll) && bindAll.exp)
+      templateEdits.push({ start: bindAll.exp.loc.start.offset, end: bindAll.exp.loc.end.offset, text: `{ ...(${expressionOf(bindAll)}), ...args }` })
     sourceEdits.push({
       start: afterTag,
       end: afterTag,

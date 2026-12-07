@@ -4,6 +4,7 @@ import Card from './Card.vue'
 
 const note: string = 'typed note'
 const tags: string[] = ['a', 'b']
+const cardProps = { title: 'From object' }
 </script>
 
 <template>
@@ -44,6 +45,12 @@ const tags: string[] = ['a', 'b']
   <Story name="Multiple Roots">
     <Card title="One" />
     <Card title="Two" />
+  </Story>
+
+  <Story name="Bound Object">
+    <Card v-bind="cardProps" elevated>
+      Body
+    </Card>
   </Story>
 
   <Story name="Simple">
