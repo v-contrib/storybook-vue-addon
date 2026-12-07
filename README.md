@@ -354,6 +354,7 @@ Story files:
 
 Args, Controls and snippets:
 
+- A `v-bind="object"` on the `<Meta>` component at a story's root stays: the story's args are merged over it, so values set in Controls win.
 - A slot value set in Controls fills that slot of the `<Meta>` component at the story's root and replaces what the template puts there, as Storybook's own Vue render does. Values a scoped slot receives from the component (like `year` in `#footer="{ year }"`) can't be set from Controls.
 - With server-side docgen (Storybook 11, or 10.6+ with `features.experimentalDocgenServer`), args that are not declared props of the component (and not `on*` listeners), such as `class` or `data-*`, are treated as slots, as Storybook 11's own Vue render does.
 - Snippets fill in args only where the template binds them (`v-bind="args"`, `:title="args.title"`, `{{ args.title }}`); the rest of the template is shown as written. Slot args are left out.

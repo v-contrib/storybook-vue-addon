@@ -69,11 +69,13 @@ describe('.stories.vue with story content (SSR, real @vitejs/plugin-vue)', () =>
       'StaticSlots',
       'ArgsSlots',
       'MultipleRoots',
+      'BoundObject',
       'Simple',
     ])
     expect(Object.keys(mod).filter(k => k !== 'default' && k !== '__namedExportsOrder').sort())
       .toEqual([
         'ArgsSlots',
+        'BoundObject',
         'MultipleRoots',
         'Simple',
         'StaticSlots',
@@ -100,6 +102,14 @@ describe('.stories.vue with story content (SSR, real @vitejs/plugin-vue)', () =>
     expect(mod.StaticSlots.args).toEqual({ title: 'Static title', elevated: true })
     expect(text(await renderStory(mod, 'StaticSlots'))).toContain('class="card elevated"')
     expect(text(await renderStory(mod, 'StaticSlots', { elevated: false }))).toContain('class="card"')
+  })
+
+  it('merges args over an object v-bind on the root of a static story', async () => {
+    expect(mod.BoundObject.args).toEqual({ elevated: true })
+    const html = text(await renderStory(mod, 'BoundObject'))
+    expect(html).toContain('class="card elevated"')
+    expect(html).toContain('From object')
+    expect(text(await renderStory(mod, 'BoundObject', { title: 'From controls' }))).toContain('From controls')
   })
 
   it('uses args inside slot content of an args story', async () => {

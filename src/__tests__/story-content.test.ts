@@ -50,6 +50,19 @@ describe('story content analysis', () => {
     expect(story.content?.template).toBe('<VueCsfRoot v-bind="args">Body</VueCsfRoot>')
   })
 
+  it('merges args into an object v-bind on the root of a static story', () => {
+    const story = storyOf('<Story name="S"><Card v-bind="cardProps" elevated>Body</Card></Story>')
+
+    expect(story.staticProps).toEqual({ elevated: true })
+    expect(story.content?.template).toBe('<VueCsfRoot v-bind="{ ...(cardProps), ...args }">Body</VueCsfRoot>')
+  })
+
+  it('binds args once when the root of a static story already binds them', () => {
+    const story = storyOf('<Story name="S"><Card v-bind="args">Body</Card></Story>')
+
+    expect(story.content?.template).toBe('<VueCsfRoot v-bind="args">Body</VueCsfRoot>')
+  })
+
   it('leaves non-component roots and bound attributes alone', () => {
     const story = storyOf('<Story name="S"><div class="wrap"><Card :title="label" /></div></Story>')
 
