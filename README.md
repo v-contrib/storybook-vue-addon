@@ -405,6 +405,18 @@ A stories file then types as the Vite plugin's output:
 
 Types come from `@storybook/vue3-vite`. The plugin works with Vue language tools 2.x and 3.x. A stories file that fails to parse keeps its component type until you fix it: the Vite plugin reports the error.
 
+Without the plugin, cast the import to `StoriesModule`:
+
+```typescript
+import type { StoriesModule } from '@v-contrib/storybook-vue-addon'
+import Button from './Button.vue'
+import * as stories from './Button.stories.vue'
+
+const { Primary } = composeStories(stories as StoriesModule<typeof Button>)
+```
+
+Args are typed from the component, but any name is a story: a typo or a renamed story only fails when the test runs. With `noUncheckedIndexedAccess`, each story is possibly `undefined`.
+
 ## Standalone Vite Plugin
 
 The Storybook addon adds this plugin for you. To use it on its own:

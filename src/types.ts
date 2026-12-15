@@ -1,4 +1,20 @@
+import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import type { Component } from 'vue'
+
+/**
+ * A `.stories.vue` import, typed loosely without the Vue language plugin
+ * (`@v-contrib/storybook-vue-addon/volar`): any export is a story, args are
+ * typed from `C`, the `<Meta>` component.
+ *
+ * ```ts
+ * import * as stories from './Button.stories.vue'
+ * const { Primary } = composeStories(stories as StoriesModule<typeof Button>)
+ * ```
+ */
+export type StoriesModule<C extends Component = Component> = { default: Meta<C> } & {
+  // The index signature covers `default` too
+  [name: string]: StoryObj<Meta<C>> | Meta<C>
+}
 
 /**
  * `router` prop: options for `withRouter` (`RouterStoryOptions` from
