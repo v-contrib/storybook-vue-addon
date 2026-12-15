@@ -72,8 +72,39 @@ describe('language plugin', () => {
   })
 })
 
-describe('vue-tsc with the plugin', () => {
-  it('types story file imports as CSF modules', async () => {
+const vueTsc = createRequire(import.meta.url).resolve('vue-tsc/bin/vue-tsc.js')
+
+/** vue-tsc's report on `file` (empty when it type-checks) */
+async function typeCheck(file: string, plugins: string[]): Promise<string> {
+  const tsconfig = join(cache, `tsconfig.${plugins.length ? 'plugin' : 'plain'}.json`)
+  await mkdir(dirname(tsconfig), { recursive: true })
+  await writeFile(tsconfig, JSON.stringify({
+    compilerOptions: {
+      target: 'ESNext',
+      module: 'ESNext',
+      moduleResolution: 'bundler',
+      strict: true,
+      noEmit: true,
+      skipLibCheck: true,
+      allowJs: true,
+      checkJs: true,
+      noUnusedLocals: true,
+      types: [],
+    },
+    vueCompilerOptions: {
+      extensions: ['.vue', '.svue'],
+      plugins,
+    },
+    files: [file],
+  }))
+  return promisify(execFile)(process.execPath, [vueTsc, '-p', tsconfig]).then(
+    () => '',
+    (error: { stdout: string }) => error.stdout,
+  )
+}
+
+describe('vue-tsc', () => {
+  it('types story file imports as CSF modules with the plugin', async () => {
     // Built like the published plugin: @vue/language-core require()s it
     await build({
       entry: {
@@ -86,35 +117,10 @@ describe('vue-tsc with the plugin', () => {
     })
     const plugin = join(cache, 'volar.cjs')
     expect(typeof createRequire(import.meta.url)(plugin)).toBe('function')
+    expect(await typeCheck(join(fixtures, 'types/consumer.ts'), [plugin])).toBe('')
+  }, 120_000)
 
-    const tsconfig = join(cache, 'tsconfig.json')
-    await mkdir(dirname(tsconfig), { recursive: true })
-    await writeFile(tsconfig, JSON.stringify({
-      compilerOptions: {
-        target: 'ESNext',
-        module: 'ESNext',
-        moduleResolution: 'bundler',
-        strict: true,
-        noEmit: true,
-        skipLibCheck: true,
-        allowJs: true,
-        checkJs: true,
-        noUnusedLocals: true,
-        types: [],
-      },
-      vueCompilerOptions: {
-        extensions: ['.vue', '.svue'],
-        plugins: [plugin],
-      },
-      files: [
-        join(fixtures, 'types/consumer.ts'),
-      ],
-    }))
-    const vueTsc = createRequire(import.meta.url).resolve('vue-tsc/bin/vue-tsc.js')
-    const result = await promisify(execFile)(process.execPath, [vueTsc, '-p', tsconfig]).then(
-      () => '',
-      (error: { stdout: string }) => error.stdout,
-    )
-    expect(result).toBe('')
+  it('types them loosely with StoriesModule, without the plugin', async () => {
+    expect(await typeCheck(join(fixtures, 'types/loose.ts'), [])).toBe('')
   }, 120_000)
 })
