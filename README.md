@@ -14,6 +14,7 @@ This addon turns `.stories.vue` (or `.svue`) files into Storybook CSF (Component
 - **All story annotations**: args, arg types, decorators, parameters, tags, play functions and extending another story
 - **Docs**: autodocs, the props table, and code snippets ("Show code" and the Code panel) that show the story template with the current args filled in
 - **Router helper**: give a story its own vue-router (4 or 5) with a `router` prop, including routes driven by args
+- **Typed imports**: with the Vue language plugin, `vue-tsc` and your editor type a `.stories.vue` import as its CSF module, for `composeStories` and portable stories
 - **Storybook 10 and 11**: including server-side component docs (Storybook 11, and Storybook 10.6+ with `features.experimentalDocgenServer`)
 
 ## Requirements
@@ -373,6 +374,36 @@ Router helper:
 - `vue-router` is an optional peer dependency; install it to use the helper.
 - `<Meta>` decorators wrap the router and can't use it (see [Usage](#usage) for the alternative). A story with `extends` adds its `router` options to those of the story it extends.
 - If your preview setup already installs a router on the app, the story's router is provided to the story only, and `this.$route` in the Options API still refers to the app's router.
+
+## TypeScript
+
+The Vite plugin compiles a stories file to a CSF module, so you can import its stories in Vitest with [portable stories](https://storybook.js.org/docs/api/portable-stories/portable-stories-vitest):
+
+```typescript
+import { composeStories } from '@storybook/vue3-vite'
+import * as stories from './Button.stories.vue'
+
+const { Primary } = composeStories(stories)
+await Primary.run()
+```
+
+`vue-tsc` and your editor type a `.vue` import as a component, though. Add the addon's Vue language plugin to the `tsconfig.json` that `vue-tsc` checks:
+
+```jsonc
+{
+  "vueCompilerOptions": {
+    "plugins": ["@v-contrib/storybook-vue-addon/volar"]
+    // "extensions": [".vue", ".svue"], // to type .svue files too
+  }
+}
+```
+
+A stories file then types as the Vite plugin's output:
+
+- The default export is `Meta<typeof Component>` for `<Meta :component="Component">`, or `Meta` without a component.
+- Each `<Story>` is a `StoryObj` export, under the same export name as at runtime (`name="With Icon"` exports `WithIcon`).
+
+Types come from `@storybook/vue3-vite`. The plugin works with Vue language tools 2.x and 3.x. A stories file that fails to parse keeps its component type until you fix it: the Vite plugin reports the error.
 
 ## Standalone Vite Plugin
 
