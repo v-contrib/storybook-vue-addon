@@ -409,8 +409,8 @@ Without the plugin, cast the import to `StoriesModule`:
 
 ```typescript
 import type { StoriesModule } from '@v-contrib/storybook-vue-addon'
-import Button from './Button.vue'
 import * as stories from './Button.stories.vue'
+import Button from './Button.vue'
 
 const { Primary } = composeStories(stories as StoriesModule<typeof Button>)
 ```
