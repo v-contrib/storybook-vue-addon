@@ -36,7 +36,22 @@ export interface DocgenInput {
   [key: string]: unknown
 }
 
-type Docgen = (input: DocgenInput) => Promise<any>
+/**
+ * A docgen provider. Storybook 10.6 and 11.0 call it with one input and take
+ * its payload; Storybook 11.1+ with a batch, answered with a settled result
+ * per input, in order.
+ */
+type Docgen = (inputs: DocgenInput | readonly DocgenInput[]) => Promise<unknown>
+
+function isBatch(inputs: DocgenInput | readonly DocgenInput[]): inputs is readonly DocgenInput[] {
+  return Array.isArray(inputs)
+}
+
+/** An input as handed on, and how to point its payload back at the story file */
+interface Shimmed {
+  input: DocgenInput
+  restore: (payload: unknown) => unknown
+}
 
 export interface DocgenProviderOptions {
   /** Project root that import paths are relative to. Default: process.cwd() */
@@ -131,10 +146,14 @@ export function createDocgenProvider(options: DocgenProviderOptions = {}) {
     return toImportPath(shimPath, cwd)
   }
 
-  return (next: Docgen): Docgen => async (input) => {
+  const shim = (input: DocgenInput): Shimmed => {
+    const unchanged: Shimmed = {
+      input,
+      restore: payload => payload,
+    }
     const importPath = storyImportPath(input.entry)
     if (!importPath || !STORY_FILE_PATTERN.test(importPath))
-      return next(input)
+      return unchanged
 
     let shimImportPath: string | undefined
     try {
@@ -144,7 +163,7 @@ export function createDocgenProvider(options: DocgenProviderOptions = {}) {
       shimImportPath = undefined
     }
     if (!shimImportPath)
-      return next(input)
+      return unchanged
 
     const entry: DocgenEntry = input.entry.type === 'story'
       ? { ...input.entry, importPath: shimImportPath }
@@ -155,10 +174,27 @@ export function createDocgenProvider(options: DocgenProviderOptions = {}) {
             ...(input.entry.storiesImports ?? []).slice(1),
           ],
         }
-    const payload = await next({ ...input, entry })
-    // Point back at the real story file
-    if (payload && typeof payload === 'object' && payload.path === shimImportPath)
-      return { ...payload, path: importPath }
-    return payload
+    return {
+      input: { ...input, entry },
+      // Point back at the real story file
+      restore: payload => payload && typeof payload === 'object' && 'path' in payload && payload.path === shimImportPath
+        ? { ...payload, path: importPath }
+        : payload,
+    }
+  }
+
+  return (next: Docgen): Docgen => async (inputs) => {
+    if (!isBatch(inputs)) {
+      const { input, restore } = shim(inputs)
+      return restore(await next(input))
+    }
+    const shimmed = inputs.map(shim)
+    const results = await next(shimmed.map(({ input }) => input)) as PromiseSettledResult<unknown>[]
+    return results.map((result, i) => result.status === 'fulfilled'
+      ? {
+          ...result,
+          value: shimmed[i].restore(result.value),
+        }
+      : result)
   }
 }

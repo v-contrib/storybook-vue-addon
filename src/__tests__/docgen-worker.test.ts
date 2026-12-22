@@ -108,6 +108,50 @@ describe('createDocgenProvider (Storybook 11 docgen worker)', () => {
     expect(await provider(next)(input)).toBeUndefined()
     expect(next).toHaveBeenCalledWith(input)
   })
+
+  it('handles a batch (Storybook 11.1+): settled results in order, rejections kept', async () => {
+    const other = {
+      entry: { id: 'x--a', type: 'story', importPath: './Button.stories.ts' },
+      detail: 'full',
+    }
+    const card = {
+      entry: { id: 'fixtures-card--a', type: 'story', importPath: './Card.stories.vue' },
+      detail: 'basic',
+    }
+    const failing = {
+      entry: { id: 'fixtures-card--b', type: 'story', importPath: './Card.stories.vue' },
+    }
+    const next = vi.fn(async (inputs: any[]) => inputs.map((input, i): PromiseSettledResult<unknown> => i === 2
+      ? {
+          status: 'rejected',
+          reason: new Error('no docgen'),
+        }
+      : {
+          status: 'fulfilled',
+          value: { id: input.entry.id, path: input.entry.importPath },
+        }))
+
+    const results = await provider(next)([other, card, failing])
+
+    const passed = next.mock.calls[0][0]
+    expect(passed[0]).toBe(other)
+    expect(passed[1].entry.importPath).toMatch(/\/Card-[0-9a-f]{8}\.stories\.js$/)
+    expect(passed[1].detail).toBe('basic')
+    expect(results).toEqual([
+      {
+        status: 'fulfilled',
+        value: { id: 'x--a', path: './Button.stories.ts' },
+      },
+      {
+        status: 'fulfilled',
+        value: { id: 'fixtures-card--a', path: './Card.stories.vue' },
+      },
+      {
+        status: 'rejected',
+        reason: new Error('no docgen'),
+      },
+    ])
+  })
 })
 
 describe('preset (Storybook 11)', () => {
