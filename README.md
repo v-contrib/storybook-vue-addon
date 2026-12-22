@@ -417,6 +417,21 @@ const { Primary } = composeStories(stories as StoriesModule<typeof Button>)
 
 Args are typed from the component, but any name is a story: a typo or a renamed story only fails when the test runs. With `noUncheckedIndexedAccess`, each story is possibly `undefined`.
 
+### TypeScript 7
+
+TypeScript 7 has no JavaScript compiler API. Storybook's component docs (Controls and the props table) and `vue-tsc` need one, so install TypeScript 6 as `typescript` and TypeScript 7 beside it, as Storybook recommends:
+
+```jsonc
+{
+  "devDependencies": {
+    "@typescript/native": "npm:typescript@^7.1.2", // tsc
+    "typescript": "npm:@typescript/typescript6@^6.0.2" // Storybook docgen, vue-tsc
+  }
+}
+```
+
+Type-check `.vue` files with `vue-tsc`, which runs on TypeScript 6 and loads the language plugin above. The addon does not support TypeScript 7's Vue content mapper (`@vue/content-mapper`, `tsc --runExternalCode`) yet: the language plugin does not load there, and every `.stories.vue` file reports `<Meta>` and `<Story>` as unknown components. Stories run and build the same with either version.
+
 ## Standalone Vite Plugin
 
 The Storybook addon adds this plugin for you. To use it on its own:
