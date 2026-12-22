@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it, vi } from 'vitest'
 import { ROUTER_IMPORT } from '../codegen'
+import { viteFinal } from '../preset'
 import { STORIES_SFC_SUFFIX } from '../stories-sfc'
 import { STORY_FILE_PATTERN, vueStoriesPlugin } from '../vite-plugin'
 
@@ -347,5 +348,33 @@ describe('stories component hooks', () => {
     configResolved(vueStoriesPlugin(), [vue])
 
     expect((vue.api.exclude as RegExp[]).some(re => re.test(storiesId))).toBe(false)
+  })
+})
+
+describe('preset viteFinal', () => {
+  it('adds the plugin first', () => {
+    const other = { name: 'other' }
+    const config = viteFinal({
+      plugins: [other],
+    })
+    expect(config.plugins.map((plugin: Plugin) => plugin.name)).toEqual(['vite-plugin-vue-stories', 'other'])
+  })
+
+  it('does not add it again when the project config has it, nested too', () => {
+    const own = vueStoriesPlugin()
+    const config = viteFinal({
+      plugins: [
+        [
+          { name: 'vite:vue' },
+          [own],
+        ],
+      ],
+    })
+    expect(config.plugins).toEqual([
+      [
+        { name: 'vite:vue' },
+        [own],
+      ],
+    ])
   })
 })

@@ -5,11 +5,19 @@ import { toValidIdentifier } from './identifier'
 import { parseStoriesVue, storyTags } from './parse'
 import { STORY_FILE_PATTERN, vueStoriesPlugin } from './vite-plugin'
 
+/** Whether Vite plugin options (nested arrays allowed) hold a plugin named `name` */
+function hasPlugin(plugins: unknown[], name: string): boolean {
+  return plugins.flat(Infinity).some(plugin =>
+    typeof plugin === 'object' && plugin !== null && 'name' in plugin && plugin.name === name)
+}
+
 export function viteFinal(config: any): any {
   config.plugins = config.plugins || []
 
-  // Add our plugin first
-  config.plugins.unshift(vueStoriesPlugin())
+  // Add our plugin first, unless the project's vite.config already has it
+  // (e.g. for portable stories in Vitest): it would compile story files twice
+  if (!hasPlugin(config.plugins, vueStoriesPlugin().name))
+    config.plugins.unshift(vueStoriesPlugin())
 
   // The plugin itself keeps @vitejs/plugin-vue and Storybook's docgen
   // plugins away from *.stories.vue files (see its configResolved hook)
